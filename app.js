@@ -1,5 +1,5 @@
 // 見上げアプリの動き（中継のアドレスは config.js、辞書は data.js）
-(window.SORA_FV = window.SORA_FV || {}).app = 47; // 版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
+(window.SORA_FV = window.SORA_FV || {}).app = 48; // v48：空に向けた画面に次の通過の1行と、30分より前の通り道（薄い点線）。版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
 const RELAYS = [typeof RELAY === 'string' ? RELAY : '', typeof RELAY2 === 'string' ? RELAY2 : '']
   .map(u => u.trim().replace(/\/+$/, '')).filter(u => /^https:\/\//.test(u) && !u.includes('〇'));
 const RELAY_CF = RELAYS.find(u => !u.includes('script.google.com')) || '';
@@ -3323,10 +3323,17 @@ function issTrkToggle() {
 //     通過中は通り過ぎた部分を薄く。通り道が画面の外なら、端に矢印「ISS あと12:30」
 const ISS_PATH_BEFORE = 30;
 let issPath = null; // {key, s, e, pts:[{t, az, el}], end:'shadow'|'low'}
+// v48：30分より前も、次の通過の通り道を求めておく（far＝30分より前。薄い点線で描く）
 function issPathGet(now) {
   if (!issRec || !pos) return null;
   const nx = issNextPass(now);
-  if (!nx || nx.s - now > ISS_PATH_BEFORE * 60000) return null;
+  if (!nx) return null;
+  const far = nx.s - now > ISS_PATH_BEFORE * 60000;
+  const P = issPathCalc(nx);
+  if (P) P.far = far;
+  return P;
+}
+function issPathCalc(nx) {
   const key = nx.s + '|' + pos[0].toFixed(2) + '|' + pos[1].toFixed(2);
   if (issPath && issPath.key === key) return issPath;
   const pts = []; let lastT = null;
@@ -3341,8 +3348,33 @@ function issPathGet(now) {
   issPath = {key, s:pts[0].t, e:lastT, pts, end};
   return issPath;
 }
+// v48：30分より前は、細く薄い点線と「ここから」「ここで消える」だけ（目盛り・矢印なし）
+function issPathDrawFar(g, toXY, W, P) {
+  const xy = P.pts.map(p => toXY(p.az, p.el)), jump = i => Math.abs(xy[i][0] - xy[i - 1][0]) > W * 0.6;
+  g.save(); g.shadowBlur = 0; g.lineCap = 'round'; g.lineWidth = 2; g.setLineDash([0.5, 8]); g.strokeStyle = 'rgba(127,227,255,.55)';
+  g.beginPath(); let on = false;
+  for (let i = 1; i < xy.length; i++) {
+    if (jump(i)) { on = false; continue; }
+    if (!on) { g.moveTo(xy[i - 1][0], xy[i - 1][1]); on = true; }
+    g.lineTo(xy[i][0], xy[i][1]);
+  }
+  g.stroke(); g.setLineDash([]);
+  const day = issDayLabel(P.s);
+  g.font = 'bold 12px sans-serif';
+  const lab = (i, text) => { const [x, y] = xy[i]; if (x < -40 || x > W + 40) return; g.fillStyle = 'rgba(127,227,255,.8)'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
+    g.fillStyle = 'rgba(232,251,255,.85)'; g.textAlign = x > W - 130 ? 'right' : 'left'; g.fillText(text, x + (x > W - 130 ? -8 : 8), y + 16); g.textAlign = 'left'; };
+  lab(0, 'ここから ' + day + hm(P.s));
+  lab(P.pts.length - 1, (P.end === 'shadow' ? 'ここで消える ' : '地平線へ ') + hm(P.e));
+  g.restore();
+}
+// 今日なら空、明日なら「明日 」、それより先は「12/5 」
+function issDayLabel(t) {
+  const d = new Date(t), n = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+  return dd <= 0 ? '' : dd === 1 ? '明日 ' : `${d.getMonth() + 1}/${d.getDate()} `;
+}
 function issPathDraw(g, toXY, W) {
   const P = issPathGet(Date.now()); if (!P) return;
+  if (P.far) return issPathDrawFar(g, toXY, W, P);
   const now = Date.now(), xy = P.pts.map(p => toXY(p.az, p.el));
   const jump = i => Math.abs(xy[i][0] - xy[i - 1][0]) > W * 0.6; // 真後ろをまたぐところは線を切る
   g.save(); g.shadowBlur = 0; g.lineCap = 'round'; g.lineWidth = 3; g.setLineDash([0.5, 7]);
@@ -3386,7 +3418,7 @@ function issPathArrow(g, toXY) {
   const tg = on && issNow ? [issNow.az, issNow.el] : [P.pts[0].az, P.pts[0].el];
   const [x, y] = toXY(tg[0], tg[1]);
   if (x > 12 && x < W - 12 && y > 30 && y < H - 50) return; // 画面の中に見えている
-  const lab = on ? 'ISS 通過中' : 'ISS あと' + mmss(Math.max(0, Math.round((P.s - now) / 1000)));
+  const lab = on ? 'ISS 通過中' : P.far ? 'ISS ' + issDayLabel(P.s) + hm(P.s) + ' から' : 'ISS あと' + mmss(Math.max(0, Math.round((P.s - now) / 1000)));
   const X0 = 30, X1 = W - 30, Y0 = 110, Y1 = H - 90;
   const dx = x - cx, dy = y - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
   const kx = ux > 0 ? (X1 - cx) / ux : ux < 0 ? (X0 - cx) / ux : Infinity;
@@ -3570,5 +3602,32 @@ if ('geolocation' in navigator) {
     e => { if (!pos) setPos(DEF, true); showErr('位置情報：' + e.message); },
     {enableHighAccuracy:false, maximumAge:30000, timeout:20000});
 } else if (!pos) setPos(DEF, true);
+// v48：空に向けた画面の下（照準の帯の上）に、次に肉眼で見える宇宙ステーションの通過を1行で
+function issNextText(now) {
+  if (!issRec) return '';
+  const nx = issNextPass(now);
+  if (!nx) return issPassAt ? '🛰 ISS　3日以内に肉眼で見える通過はありません' : '';
+  if (nx.s <= now) return `🛰 ISS 通過中　〜${hm(nx.e)}　${dirName(nx.eaz)}へ・最大${Math.round(nx.max)}°`;
+  const m = Math.round((nx.s - now) / 60000), left = m < 60 ? `あと${m}分` : `あと${Math.floor(m / 60)}時間${m % 60}分`;
+  const day = issDayLabel(nx.s) || '今日 ';
+  return `🛰 ISS ${left}　${day}${hm(nx.s)}〜${hm(nx.e)}　${dirName(nx.saz)}→${dirName(nx.eaz)}・最大${Math.round(nx.max)}°`; // 切れても大事な順に残るよう、あと何分を先に
+}
+{
+  const drawScopeV47 = drawScope;
+  drawScope = function () {
+    drawScopeV47();
+    if (head == null || (typeof viewOnly === 'function' && viewOnly())) return; // よその空では出さない（今いる場所の通過なので）
+    const txt = issNextText(Date.now()); if (!txt) return;
+    const c = $('scope'), box = $('scopeBox'), g = c.getContext('2d'), W = box.clientWidth, H = box.clientHeight;
+    g.save(); g.shadowBlur = 0; g.font = 'bold 12px sans-serif'; g.textAlign = 'left';
+    const t = fitText(g, txt, W - 20), w = Math.min(W - 8, g.measureText(t).width + 14);
+    // 下のボタンの並び（#skyCtl）の上に置く（重ならないように）
+    let y = H - 68; const ctl = $('skyCtl');
+    if (ctl && ctl.offsetParent !== null) { const r = ctl.getBoundingClientRect(), bt = box.getBoundingClientRect().top; if (r.height) y = Math.min(y, r.top - bt - 24); }
+    g.fillStyle = 'rgba(13,40,60,.82)'; g.fillRect(4, y, w, 20);
+    g.fillStyle = '#bff1ff'; g.fillText(t, 11, y + 14);
+    g.restore();
+  };
+}
 startIss();
 startSky();

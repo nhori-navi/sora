@@ -1,5 +1,5 @@
 // 見上げアプリの動き（中継のアドレスは config.js、辞書は data.js）
-(window.SORA_FV = window.SORA_FV || {}).app = 48; // v48：空に向けた画面に次の通過の1行と、30分より前の通り道（薄い点線）。版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
+(window.SORA_FV = window.SORA_FV || {}).app = 49; // v49：名前を TenMiru に・空に向けた画面の機体は行き先を先に・ISS と飛行機の矢印が重ならない・取れないときのやり直しを延ばす。 v48：空に向けた画面に次の通過の1行と、30分より前の通り道（薄い点線）。版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
 const RELAYS = [typeof RELAY === 'string' ? RELAY : '', typeof RELAY2 === 'string' ? RELAY2 : '']
   .map(u => u.trim().replace(/\/+$/, '')).filter(u => /^https:\/\//.test(u) && !u.includes('〇'));
 const RELAY_CF = RELAYS.find(u => !u.includes('script.google.com')) || '';
@@ -12,6 +12,7 @@ map.addControl(new mapboxgl.NavigationControl(), 'top-right');
 
 let pos = null, usingDef = false, sel = null, planes = [], timer = null, busy = false, routeBusy = false, meMarker = null;
 let sky = false, head = null, elevNow = 0, sx = 0, sy = 0, gotOri = false, aimHex = null, toastHex = null, toastTimer = null;
+let acFail = 0, acNext = 0; // v49：機体データが続けて取れなかった回数と、次にやり直す時刻（3→10→30→60秒）
 let usingSaved = false, retryTimer = null, relayIdx = 0, allList = [], camOn = false, camStream = null;
 let realHome = () => pos || DEF; // 本当の現在地（v25 で、よその空にいても最後に分かった現在地を返すように切り替える）
 const markers = new Map(), photos = new Map(), notified = new Set();
@@ -222,11 +223,13 @@ function sortPlanes() {
 }
 async function tick() {
   if (!pos || busy) return;
+  if (acFail && Date.now() < acNext - 100) return; // v49：失敗が続いている間は、決めた間隔まで待つ（10秒ごとの更新も）
   if (!RELAYS.length) { showErr('中継のアドレスが未設定です（config.js を確認してください）'); return; }
   busy = true; clearTimeout(retryTimer);
   const km = Number($('rad').value), nm = Math.ceil(km / 1.852) + 1;
   try {
     const got = await getAc(pos[1].toFixed(2), pos[0].toFixed(2), nm), j = got.j, now = Date.now();
+    acFail = 0;
     const base = typeof j.now === 'number' && Math.abs(j.now - now) < 600000 ? j.now : now;
     const list = (j.ac || j.aircraft || []).filter(a => a.lat != null && a.lon != null).map(a => norm(a, base));
     list.forEach(p => place(p, now));
@@ -244,8 +247,9 @@ async function tick() {
     fetchRoutes(planes).then(changed => { if (changed) { render(); recordCities(); } });
     recordCities();
   } catch (e) {
-    showErr('機体データの取得に失敗（前の表示を続け、3秒後にやり直します）：' + e.message);
-    retryTimer = setTimeout(tick, 3000);
+    const wait = [3, 10, 30, 60][Math.min(acFail, 3)]; acFail++; acNext = Date.now() + wait * 1000;
+    showErr(`機体データの取得に失敗（前の表示を続け、${wait}秒後にやり直します）：` + e.message);
+    retryTimer = setTimeout(tick, wait * 1000);
   }
   finally { busy = false; }
 }
@@ -572,10 +576,15 @@ function drawScope() {
     if (off(x, y)) return;
     g.fillStyle = p.mil ? '#ff6b5b' : p.sun ? '#ffc93c' : '#5bb8ff';
     g.beginPath(); g.arc(x, y, p.hex === sel ? 7 : 5, 0, 7); g.fill();
-    const ri = routeInfo(p);
-    g.fillStyle = '#fff'; g.font = '12px sans-serif';
-    g.fillText((p.cs || p.reg || '?') + (ri ? ' ' + ri.origName + '→' + ri.destName : p.mil ? ' 軍用機' : ''), x + 9, y + 4);
-    { const nv = noveltyOf(p); if (nv) { g.font = 'bold 11px sans-serif'; g.fillStyle = nv.c; g.fillText(nv.t + '！', x + 9, y - 8); } } // 新都市・新路線（v33）
+    const ri = routeInfo(p), id = p.cs || p.reg || '';
+    if (ri) { // v49：行き先が分かるときは「福岡へ」を太く、その下に小さく「羽田から・JAL123」
+      g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.fillText(ri.destName + 'へ', x + 9, y + 4);
+      g.fillStyle = 'rgba(255,255,255,.72)'; g.font = '11px sans-serif'; g.fillText(ri.origName + 'から' + (id ? '・' + id : ''), x + 9, y + 18);
+    } else {
+      g.fillStyle = '#fff'; g.font = '12px sans-serif';
+      g.fillText((id || '?') + (p.mil ? ' 軍用機' : routeText(p) === '行き先を調べ中…' ? ' …' : ''), x + 9, y + 4);
+    }
+    { const nv = noveltyOf(p); if (nv) { g.font = 'bold 11px sans-serif'; g.fillStyle = nv.c; g.fillText(nv.t + '！', x + 9, y - (ri ? 11 : 8)); } } // 新都市・新路線（v33）
   });
   // 宇宙ステーション
   if (issNow && issNow.el > -5) {
@@ -1452,7 +1461,10 @@ catchStep = function (g, toXY, off) {
     if (r[2] < 40) return; // レア以上だけ印を付ける
     const [x, y] = toXY(p.dir, p.elev);
     if (off(x, y)) return;
-    g.font = 'bold 11px sans-serif'; g.fillStyle = r[3]; g.fillText(r[1], x + 9, y + 18);
+    const ri = routeInfo(p); // v49：行き先が分かる機体は2行なので、レア度は「福岡へ」の右に
+    let lx = x + 9, ly = y + 18;
+    if (ri) { g.font = 'bold 13px sans-serif'; lx = x + 9 + g.measureText(ri.destName + 'へ').width + 6; ly = y + 4; }
+    g.font = 'bold 11px sans-serif'; g.fillStyle = r[3]; g.fillText(r[1], lx, ly);
   });
   catchStepBase(g, toXY, off);
   issCatchStep(g, toXY, off);
@@ -1649,7 +1661,7 @@ function drawShareCard(k) {
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; g.textBaseline = 'alphabetic';
   // 見出し
-  g.font = `bold 64px ${F}`; g.textAlign = 'left'; g.fillText('SoraMiru', 60, 110);
+  g.font = `bold 64px ${F}`; g.textAlign = 'left'; g.fillText('TenMiru', 60, 110);
   const [y, m, d] = k.split('-').map(Number);
   g.font = `40px ${F}`; g.textAlign = 'right'; g.fillText(`${y}年${dateLabel(k)}`, W - 60, 105);
   const places = [...new Set((D.sp || []).filter(s => s.name && !s.u && s.name !== '地名なし').map(s => s.name))];
@@ -1728,16 +1740,16 @@ const shareCloseBase = () => { $('share').style.display = 'none'; };
 $('shareBtn').onclick = () => { if (shareOpen()) return; renderShare(); $('share').style.display = 'block'; navPush('share', shareOpen, shareCloseBase); };
 $('shareClose').onclick = () => navClose('share', shareCloseBase);
 $('sharePlace').onchange = () => { sharePlace = $('sharePlace').checked; lsSet('sora_share_place', sharePlace); renderShare(); };
-function shareFile() { return new File([shareBlob], `soramiru-${dayView || today()}.png`, {type:'image/png'}); }
+function shareFile() { return new File([shareBlob], `tenmiru-${dayView || today()}.png`, {type:'image/png'}); }
 function shareSave() {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(shareBlob); a.download = `soramiru-${dayView || today()}.png`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(shareBlob); a.download = `tenmiru-${dayView || today()}.png`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('shareSend').onclick = async () => {
   if (!shareBlob) return;
   const f = shareFile();
   if (navigator.canShare && navigator.canShare({files:[f]})) {
-    try { await navigator.share({files:[f], title:'SoraMiru', text:'SoraMiru ' + dateLabel(dayView || today()) + 'の空'}); }
+    try { await navigator.share({files:[f], title:'TenMiru', text:'TenMiru ' + dateLabel(dayView || today()) + 'の空'}); }
     catch (e) { if (e.name !== 'AbortError') $('shareMsg').textContent = '共有できませんでした：' + e.message; }
   } else { shareSave(); $('shareMsg').textContent = 'この端末では共有画面が使えないので、画像を保存しました'; }
 };
@@ -1767,11 +1779,11 @@ renderShare = function () {
 $('shareSend').onclick = async () => {
   if (!shareBlob) return;
   const f = shareFile(), b = shareBest(), k = dayView || today(), D = skyDays.days[k] || {};
-  let text = `SoraMiru ${dateLabel(k)}の空　${D.score || 0}点`;
+  let text = `TenMiru ${dateLabel(k)}の空　${D.score || 0}点`;
   if (b) text += `\nいちばんの一機：${b.ty === 'ISS' ? '国際宇宙ステーション' : tyName(b.ty) + (b.cs ? ' ' + b.cs : '')}`;
   if (b && b.ph) text += `\n写真：${b.ph}（Photo © ${b.by || ''} / Planespotters.net）`;
   if (navigator.canShare && navigator.canShare({files:[f]})) {
-    try { await navigator.share({files:[f], title:'SoraMiru', text}); }
+    try { await navigator.share({files:[f], title:'TenMiru', text}); }
     catch (e) { if (e.name !== 'AbortError') $('shareMsg').textContent = '共有できませんでした：' + e.message; }
   } else { shareSave(); $('shareMsg').textContent = 'この端末では共有画面が使えないので、画像を保存しました'; }
 };
@@ -1928,13 +1940,14 @@ function cdArrow(g, toXY) {
   if (!cdT || !cdT.p || cdT.p.elev == null) return;
   const box = $('scopeBox'), W = box.clientWidth, H = box.clientHeight, cx = W / 2, cy = H / 2;
   const p = cdT.p, [x, y] = toXY(p.dir, p.elev), col = cdT.now ? '#ff6b5b' : cdT.s <= 30 ? '#ffb347' : '#ffd54f';
-  const lab = cdT.now ? 'いま真上！' : 'あと' + mmss(cdT.s);
+  const ri = routeInfo(p), lab = (ri ? ri.destName + 'へ　' : '') + (cdT.now ? 'いま真上！' : 'あと' + mmss(cdT.s)); // v49：行き先を前に
   const X0 = 30, X1 = W - 30, Y0 = 90, Y1 = H - 70;
   g.save(); g.shadowBlur = 0; g.font = 'bold 13px sans-serif'; g.textAlign = 'center';
   if (x > 12 && x < W - 12 && y > 30 && y < H - 50) {
     const r = 16 + 3 * Math.sin(Date.now() / 180);
     g.strokeStyle = col; g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]);
-    g.fillStyle = col; g.fillText(lab, Math.max(40, Math.min(W - 40, x)), y - r - 6);
+    const lx = Math.max(40, Math.min(W - 40, x)); g.fillStyle = col; g.fillText(lab, lx, y - r - 6);
+    const tw = g.measureText(lab).width; cdBox = {x:null, y:null, r:{x:lx - tw / 2, y:y - r - 19, w:tw, h:16}};
   } else {
     const dx = x - cx, dy = y - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
     const kx = ux > 0 ? (X1 - cx) / ux : ux < 0 ? (X0 - cx) / ux : Infinity;
@@ -1943,13 +1956,15 @@ function cdArrow(g, toXY) {
     g.translate(ax, ay); g.rotate(a);
     g.fillStyle = col; g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.fill();
     g.rotate(-a); g.translate(-ax, -ay);
-    const tw = g.measureText(lab).width, d = 20 + Math.abs(ux) * tw / 2 + Math.abs(uy) * 8;
-    g.fillText(lab, ax - ux * d, ay - uy * d + 4);
+    const tw = g.measureText(lab).width, d = 20 + Math.abs(ux) * tw / 2 + Math.abs(uy) * 8, lx = ax - ux * d, ly = ay - uy * d + 4;
+    g.fillText(lab, lx, ly);
+    cdBox = {x:ax, y:ay, r:{x:lx - tw / 2, y:ly - 13, w:tw, h:16}};
   }
   g.restore();
 }
+let cdBox = null; // v49：この画面で描いた飛行機の矢印の位置と文字の四角（ISS の矢印をずらすため。毎回描き直す）
 const catchStepV13 = catchStep;
-catchStep = function (g, toXY, off) { catchStepV13(g, toXY, off); cdArrow(g, toXY); };
+catchStep = function (g, toXY, off) { cdBox = null; catchStepV13(g, toXY, off); cdArrow(g, toXY); };
 // (2) 星座を探す：照準のまわり25°だけ星座の線が見える。2秒とらえると名前と説明が出て「見つけた星座」に記録（点・バッジなし）
 const CON_R = 25, CON_HOLD = 2000, CON_GAP = 500;
 let conFind = lsGet('sora_con_mode', 'find') !== 'all', conHold = null;
@@ -2107,7 +2122,7 @@ $('bkOut').onclick = () => {
   const t = Date.now(), file = JSON.stringify({app:'SoraMiru', kind:'kiroku', v:1, t, data});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([file], {type:'application/json'}));
-  a.download = `soramiru-kiroku-${today()}.json`;
+  a.download = `tenmiru-kiroku-${today()}.json`; // v49：名前だけ TenMiru に（中の目印 app:'SoraMiru' は、前のファイルと MichiMiru の控えのためにそのまま）
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   lsSet('sora_bk_last', t);
   bkInfo();
@@ -2133,7 +2148,7 @@ $('bkFile').onchange = () => {
     try { o = JSON.parse(rd.result); } catch (e) {}
     const ok = o && o.app === 'SoraMiru' && o.kind === 'kiroku' && o.data && typeof o.data === 'object' &&
       Object.keys(o.data).length && Object.entries(o.data).every(([k, v]) => k.startsWith('sora_') && typeof v === 'string');
-    if (!ok) { alert('このファイルは読み込めません（SoraMiru の記録のファイルではないか、壊れています）。いまの記録はそのままです'); return; }
+    if (!ok) { alert('このファイルは読み込めません（TenMiru の記録のファイルではないか、壊れています）。いまの記録はそのままです'); return; }
     if (!confirm(bkSummary(o) + '\n\nいまの記録を、このファイルの内容に置き換えます。よろしいですか？\n（いまの記録は消えます。残したいときは、先に「記録を書き出す」をしてください）')) return;
     // 書き込みに失敗したら元に戻す
     const old = {};
@@ -3423,13 +3438,26 @@ function issPathArrow(g, toXY) {
   const dx = x - cx, dy = y - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
   const kx = ux > 0 ? (X1 - cx) / ux : ux < 0 ? (X0 - cx) / ux : Infinity;
   const ky = uy > 0 ? (Y1 - cy) / uy : uy < 0 ? (Y0 - cy) / uy : Infinity;
-  const k = Math.max(0, Math.min(kx, ky)), ax = cx + ux * k, ay = cy + uy * k, a = Math.atan2(uy, ux);
+  const k = Math.max(0, Math.min(kx, ky)), a = Math.atan2(uy, ux);
+  let ax = cx + ux * k, ay = cy + uy * k;
+  // v49：飛行機の矢印のすぐ近くなら、画面の端に沿ってずらす（左右の端なら上下へ、上下の端なら左右へ）
+  if (cdBox && cdBox.x != null && Math.hypot(ax - cdBox.x, ay - cdBox.y) < 46) {
+    if (kx <= ky) { const s = ay >= cdBox.y ? 1 : -1; ay = cdBox.y + s * 46; if (ay > Y1 || ay < Y0) ay = cdBox.y - s * 46; ay = Math.max(Y0, Math.min(Y1, ay)); }
+    else { const s = ax >= cdBox.x ? 1 : -1; ax = cdBox.x + s * 46; if (ax > X1 || ax < X0) ax = cdBox.x - s * 46; ax = Math.max(X0, Math.min(X1, ax)); }
+  }
   g.save(); g.shadowBlur = 0; g.font = 'bold 13px sans-serif'; g.textAlign = 'center';
   g.translate(ax, ay); g.rotate(a);
   g.fillStyle = '#7fe3ff'; g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.fill();
   g.rotate(-a); g.translate(-ax, -ay);
   const tw = g.measureText(lab).width, d = 20 + Math.abs(ux) * tw / 2 + Math.abs(uy) * 8;
-  g.fillStyle = '#e8fbff'; g.fillText(lab, ax - ux * d, ay - uy * d + 4);
+  let lx = ax - ux * d, ly = ay - uy * d + 4;
+  // v49：飛行機の文字と重なるなら、上か下へ1行ずらす
+  if (cdBox) {
+    const R = cdBox.r, hit = (yy) => lx - tw / 2 < R.x + R.w && lx + tw / 2 > R.x && yy - 13 < R.y + R.h && yy + 3 > R.y;
+    if (hit(ly)) { const up = R.y - 6, dn = R.y + R.h + 16; ly = (ly < R.y + R.h / 2 && up > 20) || dn > H - 50 ? up : dn; }
+  }
+  lx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, lx));
+  g.fillStyle = '#e8fbff'; g.fillText(lab, lx, ly);
   g.restore();
 }
 { // 通り道は星座の線のあと・機体より先（下）に、矢印はいちばん上に描く

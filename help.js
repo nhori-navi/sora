@@ -1,6 +1,6 @@
 // SoraMiru の使い方（v34 → v37）：はじめての紹介・使い方ナビ（レクチャー）・ヘルプ（「使い方」と各欄の「？」）
 // app.js のあとに読む。app.js の変数（sky・sel・pos・catchData・yoso など）をそのまま使う
-(window.SORA_FV = window.SORA_FV || {}).help = 48; // v48：空の通り道を30分より前から。v46：空の図鑑の説明を足した。v47：払って消す・宇宙ステーションの軌道と通り道
+(window.SORA_FV = window.SORA_FV || {}).help = 49; // v49：名前を TenMiru に・空に向けた画面の行き先・やり直しの間隔。 v48：空の通り道を30分より前から。v46：空の図鑑の説明を足した。v47：払って消す・宇宙ステーションの軌道と通り道
 (function () {
   const H = lsGet('sora_help_v1', null) || {};
   H.done = H.done || {}; H.ev = H.ev || {};
@@ -52,7 +52,7 @@
   // ---------- ヘルプの中身 ----------
   const tag = (t, c) => `<span class="tag" style="background:${c}">${t}</span>`;
   const SEC = [
-    ['about', 'SoraMiru とは', `<p>見上げた空の飛行機が「どこから来て、どこへ行くのか」がすぐ分かるアプリです。飛行機に加えて、月・惑星・星座・宇宙ステーションまで、いまの空を楽しめます。</p>
+    ['about', 'TenMiru とは', `<p>見上げた空の飛行機が「どこから来て、どこへ行くのか」がすぐ分かるアプリです。飛行機に加えて、月・惑星・星座・宇宙ステーションまで、いまの空を楽しめます。</p>
 <p>スマホを空に向けて飛行機を照準に入れると「キャッチ」でき、点数と図鑑が集まります。世界の空港の空へ「よその空」として遊びに行くこともできます。</p>`],
     ['screen', '画面の見方', `<ul><li>画面の下のボタン：<b>空</b>（機体の一覧）／<b>記録</b>（図鑑・都市・今日の空・バッジ・よその空ノート・シェア）／真ん中の<b>空に向ける</b>／<b>よその空</b>／<b>設定</b>（知らせ・使い方・記録の保存）。</li>
 <li>上は地図、下は近くの機体の一覧です。一覧は「近い順」か「これから来る順」に並べられます。今夜の空と宇宙ステーションは、一覧の上の1行を押すと開きます。</li>
@@ -106,12 +106,12 @@
 <li>記録はこの端末のこのブラウザの中にあります。パソコンとスマホでは別々です。ブラウザの「サイトデータを削除」で消えます。</li>
 <li><b>記録を書き出す／読み込む</b>：スマホを替えるときやアドレスが変わるときは、書き出したファイルを新しいほうで読み込んでください。</li></ul>`],
     ['trouble', 'うまくいかないとき', `<ul><li><b>行き先が「調べ中」のまま</b>：画面下の「行き先を調べ中 〇機」のあとの（　）に理由が出ます。混んでいるときは少し待つと減っていきます。データに登録のない便は「行き先不明」になります。</li>
-<li><b>機体が出ない</b>：電波の状態を確かめ、少し待ってください。前の表示を続けながら、3秒ごとにやり直します。</li>
+<li><b>機体が出ない</b>：電波の状態を確かめ、少し待ってください。前の表示を続けながら、やり直します（続けて取れないときは、3秒・10秒・30秒・60秒と間をあけます）。</li>
 <li><b>方角がずれる</b>：スマホを8の字に振る、「方角を合わせる」、「補正」で直してください。</li></ul>
 <p class="small">機体データ：adsb.lol（ODbL）／行き先：Virtual Radar Server（CC0）／写真：Planespotters.net／地名：国土地理院・© OpenStreetMap contributors／天体：Astronomy Engine／星座の線：d3-celestial／星座絵：Johan Meuris（Stellarium・Free Art License、<a href="https://artlibre.org/licence/lal/en/" target="_blank" rel="noopener">ライセンス</a>）・基準点：Stellarium（CC BY-SA）</p>
 <p class="small" id="helpVer"></p>`]];
   const box = document.createElement('div'); box.id = 'helpBox';
-  box.innerHTML = '<div class="ovh"><button id="helpClose">← 閉じる</button><b>SoraMiru の使い方</b></div>' +
+  box.innerHTML = '<div class="ovh"><button id="helpClose">← 閉じる</button><b>TenMiru の使い方</b></div>' +
     SEC.map(s => `<details id="h-${s[0]}"><summary>${s[1]}</summary><div class="hb">${s[2]}</div></details>`).join('') +
     '<div style="margin:14px 0"><button id="helpIntro">はじめての紹介をもう一度</button><button id="helpRestart">使い方ナビを最初から</button></div>';
   document.body.appendChild(box);

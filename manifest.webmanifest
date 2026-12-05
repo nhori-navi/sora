@@ -1,6 +1,6 @@
 {
-  "name": "SoraMiru",
-  "short_name": "SoraMiru",
+  "name": "TenMiru",
+  "short_name": "TenMiru",
   "description": "見上げた飛行機の行き先と、月・惑星・星座まで、いまの空を楽しむアプリ",
   "id": "/sora/",
   "start_url": "./",

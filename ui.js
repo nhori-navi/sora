@@ -6,7 +6,7 @@
 // v38：横向きで空に向けたときは、パネルとタブを消して空の画面を画面いっぱいに（注意の文だけ空の画面に重ねる）。版はファイルごとに index.html の SORA_NEED とくらべる
 // app.js のあと、help.js の前に読む。部品の id は変えずに置き場所だけを動かすので、app.js の動きはそのまま
 // v47：知らせと「あと○○で真上付近」の帯に右端の「×」と払う操作（動きは app.js）、今夜の空の欄に［🛰 軌道を地図で見る］
-(window.SORA_FV = window.SORA_FV || {}).ui = 47; // v46：版の確認に skyzukan.js を足した。v47：×・払う・軌道のボタン
+(window.SORA_FV = window.SORA_FV || {}).ui = 49; // v49：名前を TenMiru に。 v46：版の確認に skyzukan.js を足した。v47：×・払う・軌道のボタン
 (function () {
   const el = (tag, attrs, html) => { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (html != null) e.innerHTML = html; return e; };
   const panel = $('panel');
@@ -488,7 +488,7 @@ body.dark .mapboxgl-ctrl-attrib a{color:#aab6cc !important}`));
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEv = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; appUi(); });
-  window.addEventListener('appinstalled', () => { installEv = null; appUi(); alertMsg('ホーム画面に SoraMiru を追加しました', null, false); });
+  window.addEventListener('appinstalled', () => { installEv = null; appUi(); alertMsg('ホーム画面に TenMiru を追加しました', null, false); });
   function appUi() {
     const st = $('appState'), btn = $('appAdd'), how = $('appHow');
     if (isApp()) { st.textContent = '📱 ホーム画面のアプリとして起動中'; btn.style.display = 'none'; how.style.display = 'none'; return; }
@@ -508,7 +508,7 @@ body.dark .mapboxgl-ctrl-attrib a{color:#aab6cc !important}`));
   // index.html の版（SORA_V）と、各ファイルが書き込んだ版（SORA_FV）をくらべる。合わなければ設定と知らせで伝える
   const VER_FILES = [['app', 'app.js'], ['ui', 'ui.js'], ['help', 'help.js'], ['anchors', 'art/anchors.js'], ['conart', 'conart.js'], ['skyz', 'skyzukan.js']];
   function verCheck() {
-    const V = window.SORA_V, F = window.SORA_FV || {}, label = V ? `SoraMiru　試作 v${V}（${window.SORA_DATE || ''}）` : 'SoraMiru　試作';
+    const V = window.SORA_V, F = window.SORA_FV || {}, label = V ? `TenMiru　試作 v${V}（${window.SORA_DATE || ''}）` : 'TenMiru　試作';
     $('verT').innerHTML = `<b>${esc(label)}</b>`;
     if ($('helpVer')) $('helpVer').textContent = label;
     if (!V) return;

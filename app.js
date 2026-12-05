@@ -1,5 +1,5 @@
 // 見上げアプリの動き（中継のアドレスは config.js、辞書は data.js）
-(window.SORA_FV = window.SORA_FV || {}).app = 49; // v49：名前を TenMiru に・空に向けた画面の機体は行き先を先に・ISS と飛行機の矢印が重ならない・取れないときのやり直しを延ばす。 v48：空に向けた画面に次の通過の1行と、30分より前の通り道（薄い点線）。版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
+(window.SORA_FV = window.SORA_FV || {}).app = 50; // v50：ISS の矢印の位置を issBox に（流星群の放射点の矢印をずらすため）。 v49：名前を TenMiru に・空に向けた画面の機体は行き先を先に・ISS と飛行機の矢印が重ならない・取れないときのやり直しを延ばす。 v48：空に向けた画面に次の通過の1行と、30分より前の通り道（薄い点線）。版の番号（v37 から。ui.js が index.html の版とくらべる。v42：宇宙ステーションの通過を sora_iss_v1 に残す。v47：知らせと帯を払って消す・宇宙ステーションの軌道と空の通り道）
 const RELAYS = [typeof RELAY === 'string' ? RELAY : '', typeof RELAY2 === 'string' ? RELAY2 : '']
   .map(u => u.trim().replace(/\/+$/, '')).filter(u => /^https:\/\//.test(u) && !u.includes('〇'));
 const RELAY_CF = RELAYS.find(u => !u.includes('script.google.com')) || '';
@@ -1962,6 +1962,7 @@ function cdArrow(g, toXY) {
   }
   g.restore();
 }
+let issBox = null; // v50：ISS の矢印の位置と文字の四角（meteor.js が毎回 null に戻す）
 let cdBox = null; // v49：この画面で描いた飛行機の矢印の位置と文字の四角（ISS の矢印をずらすため。毎回描き直す）
 const catchStepV13 = catchStep;
 catchStep = function (g, toXY, off) { cdBox = null; catchStepV13(g, toXY, off); cdArrow(g, toXY); };
@@ -3458,6 +3459,7 @@ function issPathArrow(g, toXY) {
   }
   lx = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, lx));
   g.fillStyle = '#e8fbff'; g.fillText(lab, lx, ly);
+  issBox = {x:ax, y:ay, r:{x:lx - tw / 2, y:ly - 13, w:tw, h:16}};
   g.restore();
 }
 { // 通り道は星座の線のあと・機体より先（下）に、矢印はいちばん上に描く

@@ -6,7 +6,7 @@
 // v38：横向きで空に向けたときは、パネルとタブを消して空の画面を画面いっぱいに（注意の文だけ空の画面に重ねる）。版はファイルごとに index.html の SORA_NEED とくらべる
 // app.js のあと、help.js の前に読む。部品の id は変えずに置き場所だけを動かすので、app.js の動きはそのまま
 // v47：知らせと「あと○○で真上付近」の帯に右端の「×」と払う操作（動きは app.js）、今夜の空の欄に［🛰 軌道を地図で見る］
-(window.SORA_FV = window.SORA_FV || {}).ui = 49; // v49：名前を TenMiru に。 v46：版の確認に skyzukan.js を足した。v47：×・払う・軌道のボタン
+(window.SORA_FV = window.SORA_FV || {}).ui = 50; // v50：設定に「流星群の極大を知らせる」。 v49：名前を TenMiru に。 v46：版の確認に skyzukan.js を足した。v47：×・払う・軌道のボタン
 (function () {
   const el = (tag, attrs, html) => { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (html != null) e.innerHTML = html; return e; };
   const panel = $('panel');
@@ -285,7 +285,7 @@ body.dark .mapboxgl-ctrl-attrib a{color:#aab6cc !important}`));
     '<div class="small">自動：今いる場所の日の入りから日の出まで、暗い画面にします（よその空にいても、今いる場所の時刻で決めます）</div>');
   setBox.appendChild(thRow);
   setBox.appendChild($('ground').parentNode); setBox.appendChild(el('br'));
-  ['ntfMil', 'ntfOver', 'ntfCd'].forEach(id => { setBox.appendChild($(id).parentNode); setBox.appendChild(el('br')); });
+  ['ntfMil', 'ntfOver', 'ntfCd', 'ntfMet'].forEach(id => { if ($(id)) { setBox.appendChild($(id).parentNode); setBox.appendChild(el('br')); } });
   setBox.appendChild($('ntfFlash'));
   tSet.appendChild(setBox);
   tSet.appendChild(el('div', {className:'sech'}, '使い方'));

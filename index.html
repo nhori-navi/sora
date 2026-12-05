@@ -167,7 +167,8 @@ body.skyOn #cdBar{top:28px;max-width:calc(100% - 130px)}
     <button id="skyBtn">空に向ける</button><button id="zukanBtn">図鑑</button><button id="citiesBtn">都市</button><button id="dayBtn">今日の空</button><button id="badgeBtn">バッジ</button>
     <label><input type="checkbox" id="ntfMil" checked>軍用機を知らせる</label>
     <label><input type="checkbox" id="ntfOver" checked>真上通過を知らせる</label>
-    <label><input type="checkbox" id="ntfCd" checked>真上カウントダウン</label><input type="checkbox" id="ntfFlash" hidden>
+    <label><input type="checkbox" id="ntfCd" checked>真上カウントダウン</label>
+    <label><input type="checkbox" id="ntfMet" checked>流星群の極大を知らせる</label><input type="checkbox" id="ntfFlash" hidden>
   </div>
   <div id="skyCtl" style="display:none">
   <button id="camBtn">カメラ</button><button id="conBtn">星座</button><button id="conMode">出し方：探す</button>
@@ -187,16 +188,17 @@ body.skyOn #cdBar{top:28px;max-width:calc(100% - 130px)}
   <div class="small">機体データ：adsb.lol（ODbL・中継経由）　行き先：Virtual Radar Server（adsb.lol経由・CC0）　写真：Planespotters.net　宇宙ステーションの軌道：CelesTrak ほか　天体の計算：Astronomy Engine　星座の線：d3-celestial（Olaf Frohn）　星座絵：Johan Meuris（Stellarium・Free Art License）・基準点：Stellarium（CC BY-SA）　地名：国土地理院・© OpenStreetMap contributors（よその空）</div>
 </div>
 <script>window.addEventListener('error', e => { const el = document.getElementById('err'); if (el) el.textContent = 'エラー：' + e.message + '（' + String(e.filename || '').split('/').pop() + ' ' + e.lineno + '行目）'; });</script>
-<script>window.SORA_V = 49; window.SORA_DATE = '2026-12-05'; window.SORA_FV = {};
+<script>window.SORA_V = 50; window.SORA_DATE = '2026-12-05'; window.SORA_FV = {};
 // ファイルごとの版（そのファイルを変えた版の番号）。変えたファイルだけ GitHub に上げ直せばよい
-window.SORA_NEED = {app:49, ui:49, help:49, anchors:37, conart:37, inapp:45, skyz:46};</script>
+window.SORA_NEED = {app:50, ui:50, help:50, meteor:50, anchors:37, conart:37, inapp:45, skyz:46};</script>
 <script src="config.js?v=40"></script>
 <script src="data.js?v=40"></script>
 <script src="constellations.js?v=40"></script>
-<script src="app.js?v=49"></script>
-<script src="ui.js?v=49"></script>
-<script src="help.js?v=49"></script>
+<script src="app.js?v=50"></script>
+<script src="ui.js?v=50"></script>
+<script src="help.js?v=50"></script>
 <script src="inapp.js?v=45"></script>
+<script src="meteor.js?v=50"></script>
 <script src="art/anchors.js?v=40"></script>
 <script src="skyzukan.js?v=46"></script>
 <script src="conart.js?v=40"></script>
